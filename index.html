@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AETHER ORBIT</title>
+    <style>
+        :root {
+            --bg-color: #090a0f;
+            --primary: #00f2fe;
+            --secondary: #4facfe;
+            --danger: #ff0844;
+            --gold: #f6d365;
+            --shield: #a78bfa;
+            --glass: rgba(255, 255, 255, 0.06);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --text-main: #ffffff;
+            --text-muted: #8b9bb4;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            overflow: hidden;
+            color: var(--text-main);
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlays */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 2rem 1.5rem;
+            pointer-events: none;
+            transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 10;
+        }
+
+        .ui-layer.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.96);
+        }
+
+        .ui-layer.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1);
+        }
+
+        /* HUD en juego */
+        #hud {
+            justify-content: flex-start;
+            pointer-events: none;
+        }
+
+        .hud-top {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .score-box {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .score-label {
+            font-size: 0.7rem;
+            letter-spacing: 2px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .score-value {
+            font-size: 2.2rem;
+            font-weight: 800;
+            line-height: 1;
+            background: linear-gradient(135deg, #fff, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .badge-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .combo-badge {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--gold);
+            backdrop-filter: blur(10px);
+            transition: transform 0.15s ease;
+        }
+
+        .shield-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            backdrop-filter: blur(10px);
+            opacity: 0.3;
+            transform: scale(0.9);
+            transition: opacity 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .shield-badge.active {
+            opacity: 1;
+            transform: scale(1);
+            border-color: rgba(167, 139, 250, 0.6);
+            box-shadow: 0 0 16px rgba(167, 139, 250, 0.55);
+        }
+
+        .tutorial-hint {
+            position: absolute;
+            bottom: 12%;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.4rem;
+            opacity: 0.7;
+            font-size: 0.8rem;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            animation: pulseText 2s infinite;
+            pointer-events: none;
+        }
+
+        .tutorial-hint .row {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+        }
+
+        .tutorial-hint .sub {
+            font-size: 0.65rem;
+            color: var(--shield);
+            letter-spacing: 1px;
+        }
+
+        /* Pantallas de Menú y Game Over */
+        .card {
+            background: rgba(15, 18, 28, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 28px;
+            padding: 2.2rem 1.8rem;
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            margin: auto;
+        }
+
+        .title {
+            font-size: 2.4rem;
+            font-weight: 900;
+            letter-spacing: 4px;
+            margin-bottom: 0.3rem;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            letter-spacing: 1.5px;
+            margin-bottom: 2rem;
+            text-transform: uppercase;
+        }
+
+        /* Selector de Dificultad */
+        .difficulty-selector {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.8rem;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 0.35rem;
+            border-radius: 16px;
+        }
+
+        .diff-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.7rem 0.2rem;
+            border-radius: 12px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            text-transform: uppercase;
+        }
+
+        .diff-btn.selected {
+            background: var(--glass);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(0, 242, 254, 0.15);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+        }
+
+        /* Botones Principales */
+        .btn-primary {
+            width: 100%;
+            padding: 1.1rem;
+            border: none;
+            border-radius: 16px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: #050811;
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(0, 242, 254, 0.35);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            margin-bottom: 1rem;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.96);
+        }
+
+        .btn-secondary {
+            width: 100%;
+            padding: 0.9rem;
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            background: var(--glass);
+            color: var(--text-main);
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-secondary:active {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* Estadísticas */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.8rem;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 1rem;
+            border-radius: 16px;
+        }
+
+        .stat-item span {
+            display: block;
+        }
+
+        .stat-val {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .stat-lbl {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 0.2rem;
+        }
+
+        .legend-row {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 1.4rem;
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .legend-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .top-controls {
+            width: 100%;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .icon-btn {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            color: #fff;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.1rem;
+            backdrop-filter: blur(8px);
+        }
+
+        @keyframes pulseText {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.85; }
+        }
+    </style>
+
+    <meta name="theme-color" content="#090a0f">
+    <meta name="description" content="AETHER ORBIT: juego arcade de sincronía orbital.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD EN PARTIDA -->
+    <div id="hud" class="ui-layer hidden">
+        <div class="hud-top">
+            <div class="score-box">
+                <span class="score-label">Puntuación</span>
+                <span id="hudScore" class="score-value">0</span>
+            </div>
+            <div class="badge-group">
+                <div id="hudShield" class="shield-badge">🛡</div>
+                <div id="hudCombo" class="combo-badge">x1 COMBO</div>
+            </div>
+        </div>
+        <div id="tutorialHint" class="tutorial-hint">
+            <div class="row">
+                <span>◀ Mantén Izq</span>
+                <span>Mantén Der ▶</span>
+            </div>
+            <span class="sub">Recoge el orbe violeta: Escudo</span>
+        </div>
+    </div>
+
+    <!-- MENÚ PRINCIPAL -->
+    <div id="menuScreen" class="ui-layer active">
+        <div class="top-controls">
+            <button id="muteBtn" class="icon-btn" aria-label="Silenciar">🔊</button>
+        </div>
+        <div class="card">
+            <h1 class="title">AETHER</h1>
+            <p class="subtitle">Sincronía Orbital</p>
+
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span id="menuHighScore" class="stat-val">0</span>
+                    <span class="stat-lbl">Récord Actual</span>
+                </div>
+                <div class="stat-item">
+                    <span id="menuRank" class="stat-val" style="color: var(--primary);">NOVATO</span>
+                    <span class="stat-lbl">Rango</span>
+                </div>
+            </div>
+
+            <div class="legend-row">
+                <div class="legend-item"><span class="legend-dot" style="background:#f6d365;"></span>Energía</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#a78bfa;"></span>Escudo</div>
+                <div class="legend-item"><span class="legend-dot" style="background:#ff0844;"></span>Peligro</div>
+            </div>
+
+            <div class="difficulty-selector" id="diffSelector">
+                <button class="diff-btn selected" data-diff="0">Sereno</button>
+                <button class="diff-btn" data-diff="1">Caos</button>
+                <button class="diff-btn" data-diff="2">Abismo</button>
+                <button class="diff-btn" data-diff="3">Vacío</button>
+            </div>
+
+            <button id="startBtn" class="btn-primary">Iniciar Órbita</button>
+        </div>
+        <div style="height: 20px;"></div>
+    </div>
+
+    <!-- PANTALLA DE DERROTA / RESULTADOS -->
+    <div id="gameOverScreen" class="ui-layer hidden">
+        <div style="height: 20px;"></div>
+        <div class="card">
+            <h2 id="endTitle" class="title" style="background: linear-gradient(to right, #ff0844, #ffb199); -webkit-background-clip: text;">COLAPSO</h2>
+            <p id="endSubtitle" class="subtitle">Órbita Desestabilizada</p>
+
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span id="finalScore" class="stat-val">0</span>
+                    <span class="stat-lbl">Puntuación</span>
+                </div>
+                <div class="stat-item">
+                    <span id="finalBest" class="stat-val" style="color: var(--gold);">0</span>
+                    <span class="stat-lbl">Mejor Marca</span>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="btn-primary">Reintentar</button>
+            <button id="homeBtn" class="btn-secondary">Menú Principal</button>
+        </div>
+        <div style="height: 20px;"></div>
+    </div>
+
+<script>
+/**
+ * MOTOR DE AUDIO SINTETIZADO (Web Audio API)
+ * Genera música ambiental reactiva y efectos sin archivos externos.
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25]; // Escala Pentatónica Mayor
+        this.noteIndex = 0;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playCollect(combo) {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        
+        // Sube el tono según el combo
+        const freq = this.scale[this.noteIndex % this.scale.length] * (1 + Math.min(combo * 0.05, 0.5));
+        this.noteIndex++;
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.5, this.ctx.currentTime + 0.15);
+
+        gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.25);
+    }
+
+    playShieldUp() {
+        if (this.muted || !this.ctx) return;
+        const notes = [392.00, 523.25, 659.25];
+        notes.forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            const t0 = this.ctx.currentTime + i * 0.07;
+            osc.frequency.setValueAtTime(f, t0);
+            gain.gain.setValueAtTime(0.16, t0);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.3);
+        });
+    }
+
+    playShieldBreak() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(500, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(90, this.ctx.currentTime + 0.3);
+        gain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.32);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.32);
+    }
+
+    playCrash() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(32, this.ctx.currentTime + 0.5);
+
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.55);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.55);
+    }
+
+    playClick() {
+        if (this.muted || !this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+        gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.08);
+    }
+}
+
+/**
+ * CLASE PRINCIPAL DEL JUEGO
+ */
+class AetherGame {
+    constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.sound = new SoundEngine();
+
+        // Configuración de dificultades
+        this.difficulties = [
+            { name: 'Sereno', speedMult: 0.85, spawnRate: 1.55, rotSpeed: 4.2, color: '#00f2fe', shieldEvery: [9, 13] },
+            { name: 'Caos',   speedMult: 1.15, spawnRate: 1.25, rotSpeed: 4.8, color: '#a18cd1', shieldEvery: [11, 16] },
+            { name: 'Abismo', speedMult: 1.45, spawnRate: 0.98, rotSpeed: 5.5, color: '#ff0844', shieldEvery: [13, 19] },
+            { name: 'Vacío',  speedMult: 1.75, spawnRate: 0.82, rotSpeed: 6.2, color: '#f72585', shieldEvery: [15, 22] }
+        ];
+        this.currentDiff = 0;
+
+        // Estado del Juego
+        this.state = 'MENU'; // MENU, PLAYING, GAMEOVER
+        this.score = 0;
+        this.combo = 1;
+        this.highScores = JSON.parse(localStorage.getItem('aether_highscores')) || [0, 0, 0, 0];
+        while (this.highScores.length < this.difficulties.length) this.highScores.push(0);
+
+        // Físicas y Entidades
+        this.angle = 0;
+        this.angularVelocity = 0;
+        this.inputDir = 0; // -1 izquierda, 1 derecha, 0 neutro
+        this.orbitRadius = 75;
+        this.nodeRadius = 11;
+        this.trail = [];
+        this.obstacles = [];
+        this.orbs = [];
+        this.powerUps = []; // Orbes de Escudo
+        this.particles = [];
+        this.stars = [];
+
+        // Escudo
+        this.hasShield = false;
+        this.invulnTime = 0;
+        this.shieldSpawnTimer = 6;
+        this.shieldPulse = 0;
+
+        // Efectos visuales de cámara
+        this.shakeTime = 0;
+        this.shakeIntensity = 0;
+        this.pulseScale = 1;
+        this.spawnTimer = 0;
+        this.lastTime = 0;
+        this.hasMoved = false;
+
+        this.initStars();
+        this.bindEvents();
+        this.resize();
+        this.updateMenuStats();
+        requestAnimationFrame((t) => this.loop(t));
+    }
+
+    initStars() {
+        this.stars = [];
+        for (let i = 0; i < 65; i++) {
+            this.stars.push({
+                x: Math.random(),
+                y: Math.random(),
+                size: Math.random() * 1.8 + 0.4,
+                alpha: Math.random() * 0.6 + 0.1,
+                speed: Math.random() * 0.02 + 0.005
+            });
+        }
+    }
+
+    resize() {
+        const dpr = window.devicePixelRatio || 1;
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = this.width * dpr;
+        this.canvas.height = this.height * dpr;
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        this.cx = this.width / 2;
+        this.cy = this.height / 2;
+        this.orbitRadius = Math.min(this.width, this.height) * 0.19;
+        this.orbitRadius = Math.max(65, Math.min(this.orbitRadius, 110));
+    }
+
+    bindEvents() {
+        window.addEventListener('resize', () => this.resize());
+
+        // Controles Táctiles (Multitouch inteligente)
+        const handleTouch = (e) => {
+            if (this.state !== 'PLAYING') return;
+            e.preventDefault();
+            if (e.touches.length === 0) {
+                this.inputDir = 0;
+                return;
+            }
+            const lastTouch = e.touches[e.touches.length - 1];
+            this.inputDir = lastTouch.clientX < this.width / 2 ? -1 : 1;
+            if (!this.hasMoved) {
+                this.hasMoved = true;
+                document.getElementById('tutorialHint').style.opacity = '0';
+            }
+        };
+
+        this.canvas.addEventListener('touchstart', handleTouch, { passive: false });
+        this.canvas.addEventListener('touchmove', handleTouch, { passive: false });
+        this.canvas.addEventListener('touchend', handleTouch, { passive: false });
+
+        // Controles de Ratón y Teclado para PC
+        this.canvas.addEventListener('mousedown', (e) => {
+            if (this.state !== 'PLAYING') return;
+            this.inputDir = e.clientX < this.width / 2 ? -1 : 1;
+            this.hasMoved = true;
+            document.getElementById('tutorialHint').style.opacity = '0';
+        });
+        window.addEventListener('mouseup', () => { this.inputDir = 0; });
+
+        window.addEventListener('keydown', (e) => {
+            if (this.state !== 'PLAYING') return;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.inputDir = -1;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.inputDir = 1;
+            this.hasMoved = true;
+            document.getElementById('tutorialHint').style.opacity = '0';
+        });
+        window.addEventListener('keyup', (e) => {
+            if (['ArrowLeft', 'a', 'A', 'ArrowRight', 'd', 'D'].includes(e.key)) {
+                this.inputDir = 0;
+            }
+        });
+
+        // Botones UI
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.sound.init();
+                this.sound.playClick();
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                this.currentDiff = parseInt(btn.dataset.diff);
+                this.updateMenuStats();
+            });
+        });
+
+        document.getElementById('startBtn').addEventListener('click', () => this.startGame());
+        document.getElementById('restartBtn').addEventListener('click', () => this.startGame());
+        document.getElementById('homeBtn').addEventListener('click', () => this.showMenu());
+
+        document.getElementById('muteBtn').addEventListener('click', (e) => {
+            this.sound.init();
+            const isMuted = this.sound.toggleMute();
+            e.target.textContent = isMuted ? '🔇' : '🔊';
+        });
+    }
+
+    updateMenuStats() {
+        const best = this.highScores[this.currentDiff];
+        document.getElementById('menuHighScore').textContent = best;
+        
+        let rank = 'NOVATO';
+        if (best >= 50) rank = 'VANGUARDIA';
+        if (best >= 150) rank = 'MAESTRO';
+        if (best >= 300) rank = 'ETERNO';
+        document.getElementById('menuRank').textContent = rank;
+    }
+
+    switchScreen(screenId) {
+        document.querySelectorAll('.ui-layer').forEach(el => {
+            el.classList.remove('active');
+            el.classList.add('hidden');
+        });
+        const target = document.getElementById(screenId);
+        target.classList.remove('hidden');
+        target.classList.add('active');
+    }
+
+    showMenu() {
+        this.sound.playClick();
+        this.state = 'MENU';
+        this.updateMenuStats();
+        this.switchScreen('menuScreen');
+    }
+
+    startGame() {
+        this.sound.init();
+        this.sound.playClick();
+        
+        this.state = 'PLAYING';
+        this.score = 0;
+        this.combo = 1;
+        this.angle = 0;
+        this.angularVelocity = 0;
+        this.inputDir = 0;
+        this.obstacles = [];
+        this.orbs = [];
+        this.powerUps = [];
+        this.particles = [];
+        this.trail = [];
+        this.spawnTimer = 0.5;
+        this.hasMoved = false;
+
+        this.hasShield = false;
+        this.invulnTime = 0;
+        this.shieldPulse = 0;
+        const [minS, maxS] = this.difficulties[this.currentDiff].shieldEvery;
+        this.shieldSpawnTimer = minS + Math.random() * (maxS - minS);
+
+        document.getElementById('hudScore').textContent = '0';
+        document.getElementById('hudCombo').textContent = 'x1 COMBO';
+        document.getElementById('hudShield').classList.remove('active');
+        document.getElementById('tutorialHint').style.opacity = '0.8';
+        
+        this.switchScreen('hud');
+    }
+
+    spawnWave() {
+        const diff = this.difficulties[this.currentDiff];
+        const maxDist = Math.hypot(this.cx, this.cy) + 60;
+        
+        // Generamos un anillo con una abertura segura
+        const gapAngle = Math.random() * Math.PI * 2;
+        // La abertura es más estrecha en dificultades altas
+        const gapSize = this.currentDiff === 2 ? 1.15 : (this.currentDiff === 3 ? 1.0 : 1.35);
+        const arcLength = (Math.PI * 2) - gapSize;
+        const startAngle = gapAngle + gapSize / 2;
+
+        // Progresión dinámica de velocidad según puntuación
+        const dynamicSpeed = (165 + Math.min(this.score * 0.8, 180)) * diff.speedMult;
+
+        this.obstacles.push({
+            radius: maxDist,
+            startAngle: startAngle,
+            endAngle: startAngle + arcLength,
+            thickness: 14,
+            speed: dynamicSpeed,
+            rotSpeed: (this.currentDiff > 0 && Math.random() > 0.5) ? (Math.random() - 0.5) * 1.2 : 0,
+            passed: false
+        });
+
+        // Orbe de energía situado estratégicamente en el centro de la abertura
+        this.orbs.push({
+            radius: maxDist,
+            angle: gapAngle,
+            speed: dynamicSpeed,
+            collected: false
+        });
+    }
+
+    spawnShieldOrb() {
+        // Orbe de Escudo: aparece de forma independiente a las oleadas de peligro.
+        const maxDist = Math.hypot(this.cx, this.cy) + 60;
+        const diff = this.difficulties[this.currentDiff];
+        this.powerUps.push({
+            radius: maxDist,
+            angle: Math.random() * Math.PI * 2,
+            speed: (150) * Math.min(diff.speedMult, 1.3),
+            missed: false
+        });
+    }
+
+    createExplosion(x, y, color, count = 20) {
+        for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = Math.random() * 220 + 50;
+            this.particles.push({
+                x, y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                life: 1,
+                decay: Math.random() * 1.5 + 1.2,
+                size: Math.random() * 4 + 2,
+                color
+            });
+        }
+    }
+
+    activateShield() {
+        this.hasShield = true;
+        this.shieldPulse = 1;
+        this.sound.playShieldUp();
+        if (navigator.vibrate) navigator.vibrate([10, 30, 10]);
+        document.getElementById('hudShield').classList.add('active');
+    }
+
+    breakShield() {
+        this.hasShield = false;
+        this.invulnTime = 0.45;
+        this.sound.playShieldBreak();
+        if (navigator.vibrate) navigator.vibrate(40);
+        document.getElementById('hudShield').classList.remove('active');
+
+        this.shakeTime = 0.2;
+        this.shakeIntensity = 7;
+
+        const n1x = this.cx + Math.cos(this.angle) * this.orbitRadius;
+        const n1y = this.cy + Math.sin(this.angle) * this.orbitRadius;
+        const n2x = this.cx + Math.cos(this.angle + Math.PI) * this.orbitRadius;
+        const n2y = this.cy + Math.sin(this.angle + Math.PI) * this.orbitRadius;
+        this.createExplosion(n1x, n1y, '#a78bfa', 18);
+        this.createExplosion(n2x, n2y, '#a78bfa', 18);
+    }
+
+    triggerGameOver() {
+        this.state = 'GAMEOVER';
+        this.sound.playCrash();
+        if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
+
+        this.shakeTime = 0.45;
+        this.shakeIntensity = 14;
+
+        // Explosión en ambos nodos
+        const n1x = this.cx + Math.cos(this.angle) * this.orbitRadius;
+        const n1y = this.cy + Math.sin(this.angle) * this.orbitRadius;
+        const n2x = this.cx + Math.cos(this.angle + Math.PI) * this.orbitRadius;
+        const n2y = this.cy + Math.sin(this.angle + Math.PI) * this.orbitRadius;
+
+        this.createExplosion(n1x, n1y, '#00f2fe', 30);
+        this.createExplosion(n2x, n2y, '#ff0844', 30);
+
+        // Guardar Récord
+        const isNewRecord = this.score > this.highScores[this.currentDiff];
+        if (isNewRecord) {
+            this.highScores[this.currentDiff] = this.score;
+            localStorage.setItem('aether_highscores', JSON.stringify(this.highScores));
+        }
+
+        document.getElementById('finalScore').textContent = this.score;
+        document.getElementById('finalBest').textContent = this.highScores[this.currentDiff];
+        
+        const endTitle = document.getElementById('endTitle');
+        const endSub = document.getElementById('endSubtitle');
+        if (isNewRecord && this.score > 0) {
+            endTitle.textContent = 'NUEVO RÉCORD';
+            endTitle.style.background = 'linear-gradient(to right, #f6d365, #fda085)';
+            endTitle.style.webkitBackgroundClip = 'text';
+            endSub.textContent = 'Sincronización Máxima Alcanzada';
+        } else {
+            endTitle.textContent = 'COLAPSO';
+            endTitle.style.background = 'linear-gradient(to right, #ff0844, #ffb199)';
+            endTitle.style.webkitBackgroundClip = 'text';
+            endSub.textContent = 'Órbita Desestabilizada';
+        }
+
+        setTimeout(() => {
+            if (this.state === 'GAMEOVER') this.switchScreen('gameOverScreen');
+        }, 550);
+    }
+
+    normalizeAngle(a) {
+        return ((a % (Math.PI * 2)) + (Math.PI * 2)) % (Math.PI * 2);
+    }
+
+    isAngleBetween(target, start, end) {
+        target = this.normalizeAngle(target);
+        start = this.normalizeAngle(start);
+        end = this.normalizeAngle(end);
+        if (start < end) return target >= start && target <= end;
+        return target >= start || target <= end;
+    }
+
+    update(dt) {
+        // Fondo de estrellas siempre activo
+        this.stars.forEach(s => {
+            s.y += s.speed * dt;
+            if (s.y > 1) s.y = 0;
+        });
+
+        // Actualizar partículas
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vx *= 0.95;
+            p.vy *= 0.95;
+            p.life -= p.decay * dt;
+            if (p.life <= 0) this.particles.splice(i, 1);
+        }
+
+        if (this.shakeTime > 0) this.shakeTime -= dt;
+        this.pulseScale += (1 - this.pulseScale) * 10 * dt;
+        this.shieldPulse += (0 - this.shieldPulse) * 6 * dt;
+
+        // Animación en el menú
+        if (this.state === 'MENU') {
+            this.angle += 1.2 * dt;
+            return;
+        }
+
+        if (this.state !== 'PLAYING') return;
+
+        if (this.invulnTime > 0) this.invulnTime -= dt;
+
+        // Físicas de rotación suaves con inercia controlada
+        const diff = this.difficulties[this.currentDiff];
+        const targetVel = this.inputDir * diff.rotSpeed;
+        this.angularVelocity += (targetVel - this.angularVelocity) * 18 * dt;
+        this.angle += this.angularVelocity * dt;
+
+        // Estela de los nodos
+        this.trail.push({ angle: this.angle, alpha: 0.6 });
+        if (this.trail.length > 12) this.trail.shift();
+        this.trail.forEach(t => t.alpha -= 2.5 * dt);
+
+        // Generador de oleadas
+        this.spawnTimer -= dt;
+        if (this.spawnTimer <= 0) {
+            this.spawnWave();
+            const speedFactor = Math.max(0.65, 1 - (this.score * 0.002));
+            this.spawnTimer = diff.spawnRate * speedFactor;
+        }
+
+        // Generador de Orbes de Escudo (independiente, solo si no se tiene ya uno)
+        this.shieldSpawnTimer -= dt;
+        if (this.shieldSpawnTimer <= 0) {
+            if (!this.hasShield) this.spawnShieldOrb();
+            const [minS, maxS] = diff.shieldEvery;
+            this.shieldSpawnTimer = minS + Math.random() * (maxS - minS);
+        }
+
+        // Actualizar Obstáculos y Colisiones
+        const nodeAngles = [this.angle, this.angle + Math.PI];
+
+        for (let i = this.obstacles.length - 1; i >= 0; i--) {
+            const obs = this.obstacles[i];
+            obs.radius -= obs.speed * dt;
+            obs.startAngle += obs.rotSpeed * dt;
+            obs.endAngle += obs.rotSpeed * dt;
+
+            // Comprobar colisión cuando el anillo cruza el radio de órbita
+            const innerEdge = obs.radius - obs.thickness / 2;
+            const outerEdge = obs.radius + obs.thickness / 2;
+
+            if (this.invulnTime <= 0 &&
+                outerEdge >= this.orbitRadius - this.nodeRadius + 3 && 
+                innerEdge <= this.orbitRadius + this.nodeRadius - 3) {
+                
+                for (let nAng of nodeAngles) {
+                    if (this.isAngleBetween(nAng, obs.startAngle, obs.endAngle)) {
+                        if (this.hasShield) {
+                            this.breakShield();
+                        } else {
+                            this.triggerGameOver();
+                            return;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // Puntos por superar obstáculo
+            if (!obs.passed && outerEdge < this.orbitRadius - this.nodeRadius) {
+                obs.passed = true;
+                this.score += 1 * this.combo;
+                document.getElementById('hudScore').textContent = this.score;
+            }
+
+            if (obs.radius <= 15) {
+                this.obstacles.splice(i, 1);
+            }
+        }
+
+        // Actualizar Orbes de Energía
+        for (let i = this.orbs.length - 1; i >= 0; i--) {
+            const orb = this.orbs[i];
+            orb.radius -= orb.speed * dt;
+
+            if (!orb.collected && Math.abs(orb.radius - this.orbitRadius) < this.nodeRadius + 14) {
+                for (let nAng of nodeAngles) {
+                    const diffAng = Math.abs(this.normalizeAngle(nAng - orb.angle));
+                    const angularDist = Math.min(diffAng, Math.PI * 2 - diffAng);
+                    if (angularDist < 0.35) {
+                        orb.collected = true;
+                        this.combo = Math.min(this.combo + 1, 8);
+                        this.score += 2 * this.combo;
+                        this.pulseScale = 1.25;
+                        
+                        this.sound.playCollect(this.combo);
+                        if (navigator.vibrate) navigator.vibrate(15);
+
+                        const ox = this.cx + Math.cos(orb.angle) * orb.radius;
+                        const oy = this.cy + Math.sin(orb.angle) * orb.radius;
+                        this.createExplosion(ox, oy, '#f6d365', 14);
+
+                        document.getElementById('hudScore').textContent = this.score;
+                        const comboEl = document.getElementById('hudCombo');
+                        comboEl.textContent = `x${this.combo} COMBO`;
+                        comboEl.style.transform = 'scale(1.2)';
+                        setTimeout(() => comboEl.style.transform = 'scale(1)', 150);
+                        break;
+                    }
+                }
+            }
+
+            // Si pierde el orbe, reinicia el combo
+            if (!orb.collected && orb.radius < this.orbitRadius - 25) {
+                if (this.combo > 1) {
+                    this.combo = 1;
+                    document.getElementById('hudCombo').textContent = 'x1 COMBO';
+                }
+                this.orbs.splice(i, 1);
+            } else if (orb.collected) {
+                this.orbs.splice(i, 1);
+            }
+        }
+
+        // Actualizar Orbes de Escudo
+        for (let i = this.powerUps.length - 1; i >= 0; i--) {
+            const pu = this.powerUps[i];
+            pu.radius -= pu.speed * dt;
+
+            if (Math.abs(pu.radius - this.orbitRadius) < this.nodeRadius + 16) {
+                let collected = false;
+                for (let nAng of nodeAngles) {
+                    const diffAng = Math.abs(this.normalizeAngle(nAng - pu.angle));
+                    const angularDist = Math.min(diffAng, Math.PI * 2 - diffAng);
+                    if (angularDist < 0.4) {
+                        collected = true;
+                        break;
+                    }
+                }
+                if (collected) {
+                    if (!this.hasShield) this.activateShield();
+                    const px = this.cx + Math.cos(pu.angle) * pu.radius;
+                    const py = this.cy + Math.sin(pu.angle) * pu.radius;
+                    this.createExplosion(px, py, '#a78bfa', 16);
+                    this.powerUps.splice(i, 1);
+                    continue;
+                }
+            }
+
+            if (pu.radius < this.orbitRadius - 30) {
+                this.powerUps.splice(i, 1);
+            }
+        }
+    }
+
+    draw() {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, this.width, this.height);
+
+        // Aplicar vibración de cámara si hay impacto
+        ctx.save();
+        if (this.shakeTime > 0) {
+            const dx = (Math.random() - 0.5) * this.shakeIntensity;
+            const dy = (Math.random() - 0.5) * this.shakeIntensity;
+            ctx.translate(dx, dy);
+        }
+
+        // 1. Estrellas de fondo
+        this.stars.forEach(s => {
+            ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+            ctx.beginPath();
+            ctx.arc(s.x * this.width, s.y * this.height, s.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // 2. Núcleo Central (Singularidad)
+        const themeColor = this.difficulties[this.currentDiff].color;
+        const grad = ctx.createRadialGradient(this.cx, this.cy, 2, this.cx, this.cy, 38 * this.pulseScale);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.3, themeColor);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(this.cx, this.cy, 38 * this.pulseScale, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Carril Orbital (Guía sutil)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(this.cx, this.cy, this.orbitRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 4. Obstáculos (Arcos Geométricos)
+        this.obstacles.forEach(obs => {
+            ctx.strokeStyle = '#ff0844';
+            ctx.lineWidth = obs.thickness;
+            ctx.lineCap = 'round';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = 'rgba(255, 8, 68, 0.6)';
+            
+            ctx.beginPath();
+            ctx.arc(this.cx, this.cy, obs.radius, obs.startAngle, obs.endAngle);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        });
+
+        // 5. Orbes de Energía
+        this.orbs.forEach(orb => {
+            const ox = this.cx + Math.cos(orb.angle) * orb.radius;
+            const oy = this.cy + Math.sin(orb.angle) * orb.radius;
+
+            ctx.fillStyle = '#f6d365';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#f6d365';
+            ctx.beginPath();
+            ctx.arc(ox, oy, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        });
+
+        // 5b. Orbes de Escudo (violetas, con anillo distintivo)
+        this.powerUps.forEach(pu => {
+            const px = this.cx + Math.cos(pu.angle) * pu.radius;
+            const py = this.cy + Math.sin(pu.angle) * pu.radius;
+
+            ctx.fillStyle = '#a78bfa';
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = '#a78bfa';
+            ctx.beginPath();
+            ctx.arc(px, py, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px, py, 12, 0, Math.PI * 2);
+            ctx.stroke();
+        });
+
+        // 6. Nodos del Jugador y Estela
+        if (this.state !== 'GAMEOVER') {
+            // Estela
+            this.trail.forEach((t, idx) => {
+                if (t.alpha <= 0) return;
+                const r = this.nodeRadius * (idx / this.trail.length) * 0.8;
+                ctx.fillStyle = `rgba(0, 242, 254, ${t.alpha * 0.3})`;
+                
+                ctx.beginPath();
+                ctx.arc(this.cx + Math.cos(t.angle) * this.orbitRadius, this.cy + Math.sin(t.angle) * this.orbitRadius, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(this.cx + Math.cos(t.angle + Math.PI) * this.orbitRadius, this.cy + Math.sin(t.angle + Math.PI) * this.orbitRadius, r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Línea conectora de energía entre nodos
+            const n1x = this.cx + Math.cos(this.angle) * this.orbitRadius;
+            const n1y = this.cy + Math.sin(this.angle) * this.orbitRadius;
+            const n2x = this.cx + Math.cos(this.angle + Math.PI) * this.orbitRadius;
+            const n2y = this.cy + Math.sin(this.angle + Math.PI) * this.orbitRadius;
+
+            ctx.strokeStyle = 'rgba(0, 242, 254, 0.25)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(n1x, n1y);
+            ctx.lineTo(n2x, n2y);
+            ctx.stroke();
+
+            // Escudo activo: anillo protector pulsante alrededor de cada nodo
+            if (this.hasShield) {
+                const shieldR = this.nodeRadius + 7 + this.shieldPulse * 4;
+                ctx.strokeStyle = 'rgba(167, 139, 250, 0.9)';
+                ctx.lineWidth = 2.5;
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = '#a78bfa';
+                [[n1x, n1y], [n2x, n2y]].forEach(([nx, ny]) => {
+                    ctx.beginPath();
+                    ctx.arc(nx, ny, shieldR, 0, Math.PI * 2);
+                    ctx.stroke();
+                });
+                ctx.shadowBlur = 0;
+            }
+
+            // Parpadeo de invulnerabilidad tras romper el escudo
+            const flashing = this.invulnTime > 0 && Math.floor(this.invulnTime * 18) % 2 === 0;
+
+            // Nodo Alfa (Cian)
+            ctx.fillStyle = flashing ? 'rgba(255,255,255,0.4)' : '#ffffff';
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = '#00f2fe';
+            ctx.beginPath();
+            ctx.arc(n1x, n1y, this.nodeRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Nodo Beta (Azul Eléctrico)
+            ctx.shadowColor = '#4facfe';
+            ctx.beginPath();
+            ctx.arc(n2x, n2y, this.nodeRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        // 7. Partículas
+        this.particles.forEach(p => {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+    }
+
+    loop(timestamp) {
+        const dt = Math.min((timestamp - this.lastTime) / 1000, 0.1);
+        this.lastTime = timestamp;
+
+        this.update(dt);
+        this.draw();
+
+        requestAnimationFrame((t) => this.loop(t));
+    }
+}
+
+// Iniciar aplicación al cargar el DOM
+window.addEventListener('DOMContentLoaded', () => {
+    new AetherGame();
+});
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
+
+</body></html>
